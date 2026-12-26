@@ -480,8 +480,12 @@ with st.form("plan_form"):
 
     # ※この匿名ID（anon_id）はGemini APIには送信されず、スプレッドシート記録にのみ使われます。
     anon_id = st.text_input(
-        "アンケートと共通の合言葉（匿名ID・任意）",
-        placeholder="例：事前・事後アンケートと同じ合言葉（全角・小文字で入れても自動で揃います）",
+        "アンケートと共通の合言葉（匿名ID・数字8桁）",
+        placeholder="例：04050934（誕生月日4桁＋母の誕生月2桁＋携帯下2桁）",
+    )
+    st.caption(
+        "※1桁の月・日は前に0を付けてください（母の誕生月が不明な場合は00）。"
+        "この合言葉はAIには送信されません。"
     )
 
     submitted = st.form_submit_button("✨ 自分だけの計画を作る", type="primary")

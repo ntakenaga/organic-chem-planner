@@ -1,5 +1,7 @@
 import datetime
 import math
+import re
+import unicodedata
 import streamlit as st
 from google import genai
 from google.genai import types
@@ -28,6 +30,14 @@ TIME_OPTIONS = {
     "30分": 30,
     "45分以上": 45,
 }
+
+STOPPED_REASON_OPTIONS = [
+    "バイト・部活・予定が忙しくなった",
+    "どこから手をつければいいか迷う",
+    "問題の考え方でつまずいている",
+    "やる気・気分がなかなか乗らない",
+    "特になし（これからスタート／順調）",
+]
 
 # ※表やカレンダーには単元名は出さず「第◯回 問x」だけを表示します。
 #  stuck_hint はAIコーチング時のヒント作成にのみ内部で使用します（第7・8回を逆にする場合は入れ替えてください）。
@@ -90,7 +100,7 @@ SYSTEM_INSTRUCTION = """
 
 出力はスマホで読みやすいよう全体300〜450文字程度にまとめ、次の3見出しだけを使ってください：
 ### コーチからのひとこと
-（2〜3文で労いと励まし。休みたい日のメモがあれば軽く配慮する）
+（2〜3文で労いと励まし。休み期間があればしっかり休めるよう軽く触れる）
 
 ### 次にやる回で「手が止まったとき」の書き方ヒント
 （指定された次の回に合わせ、提出時に書ける具体的な「困りごとの言語化」例文を箇条書き2つ。「置換基の優先順位」など平易な言葉だけを使うこと）
@@ -101,8 +111,58 @@ SYSTEM_INSTRUCTION = """
 
 
 # ==========================================
-# 2. 正確なスケジュール計算ロジック（Python側）
+# 2. 補助関数・正確なスケジュール計算ロジック（Python側）
 # ==========================================
+def normalize_anon_id(raw: str) -> str:
+    """全角→半角、小文字→大文字、空白・ハイフン削除で表記揺れを揃える。"""
+    s = unicodedata.normalize("NFKC", raw).upper()
+    s = re.sub(r"[\s\-_ー－]", "", s)
+    return s or "no_id"
+
+
+def expand_date_range(val) -> set[datetime.date]:
+    """st.date_input(value=()) の戻り値から、休みたい日の集合を作る。"""
+    dates: set[datetime.date] = set()
+    if isinstance(val, datetime.date):
+        dates.add(val)
+    elif isinstance(val, (tuple, list)):
+        if len(val) == 1 and isinstance(val[0], datetime.date):
+            dates.add(val[0])
+        elif len(val) >= 2 and isinstance(val[0], datetime.date) and isinstance(val[1], datetime.date):
+            d_start = min(val[0], val[1])
+            d_end = max(val[0], val[1])
+            cur = d_start
+            while cur <= d_end:
+                dates.add(cur)
+                cur += datetime.timedelta(days=1)
+    return dates
+
+
+def format_rest_dates(rest_dates: set[datetime.date]) -> str:
+    """休みたい日の集合を '12/31〜1/3、1/10' のように読みやすくまとめる。"""
+    if not rest_dates:
+        return "なし"
+    sorted_d = sorted(rest_dates)
+    ranges = []
+    start = prev = sorted_d[0]
+    for d in sorted_d[1:]:
+        if d == prev + datetime.timedelta(days=1):
+            prev = d
+        else:
+            ranges.append(
+                f"{start.month}/{start.day}"
+                if start == prev
+                else f"{start.month}/{start.day}〜{prev.month}/{prev.day}"
+            )
+            start = prev = d
+    ranges.append(
+        f"{start.month}/{start.day}"
+        if start == prev
+        else f"{start.month}/{start.day}〜{prev.month}/{prev.day}"
+    )
+    return "、".join(ranges)
+
+
 def split_items(items: list[int], num_slots: int) -> list[list[int]]:
     q, r = divmod(len(items), num_slots)
     chunks = []
@@ -134,6 +194,7 @@ def build_schedule(
     start_date: datetime.date,
     end_date: datetime.date,
     busy_days: list[str],
+    rest_dates: set[datetime.date],
     slot_min: int,
 ) -> tuple[list[dict], str, str]:
     """(スケジュール配列, 注意メッセージ, エラーメッセージ) を返す。"""
@@ -143,27 +204,39 @@ def build_schedule(
     available_dates = []
     cur = start_date
     while cur <= end_date:
-        if WEEKDAY_JP[cur.weekday()] not in busy_days:
+        if WEEKDAY_JP[cur.weekday()] not in busy_days and cur not in rest_dates:
             available_dates.append(cur)
         cur += datetime.timedelta(days=1)
 
     if len(available_dates) == 0:
-        return [], "", "選択した期間に、忙しい曜日以外の日がありません。ゴール日を延ばすか曜日設定を見直してください。"
+        return (
+            [],
+            "",
+            "選択した期間に、忙しい曜日・お休み期間以外の日がありません。ゴール日を延ばすか曜日・休み設定を見直してください。",
+        )
 
     if len(available_dates) < len(remaining):
         check = start_date
         found = 0
-        while found < len(remaining):
-            if WEEKDAY_JP[check.weekday()] not in busy_days:
+        limit_date = start_date + datetime.timedelta(days=365)
+        while found < len(remaining) and check <= limit_date:
+            if WEEKDAY_JP[check.weekday()] not in busy_days and check not in rest_dates:
                 found += 1
                 if found == len(remaining):
                     break
             check += datetime.timedelta(days=1)
+
+        if found == len(remaining):
+            return (
+                [],
+                "",
+                f"残り{len(remaining)}回に対して、選択期間で使える日が{len(available_dates)}日しかありません。"
+                f"ゴール日を {check.strftime('%Y/%m/%d')}({WEEKDAY_JP[check.weekday()]}) 以降に延ばすか、忙しい曜日・お休み期間を見直してください。",
+            )
         return (
             [],
             "",
-            f"残り{len(remaining)}回に対して、選択期間で使える日が{len(available_dates)}日しかありません。"
-            f"ゴール日を {check.strftime('%Y/%m/%d')}({WEEKDAY_JP[check.weekday()]}) 以降に延ばすか、忙しい曜日を見直してください。",
+            "選択した休み設定が長すぎるため、計画を配置できませんでした。お休み期間や忙しい曜日を見直してください。",
         )
 
     # 合計問題数 × 1問あたりの区切り時間 と、希望時間から分割枠数を計算
@@ -319,11 +392,13 @@ with st.form("plan_form"):
         start_date = st.date_input(
             "始めたい日（または再開したい日）",
             value=today_jst,
+            format="YYYY/MM/DD",
         )
     with col2:
         target_end_date = st.date_input(
             "だいたいのゴール日",
             value=today_jst + datetime.timedelta(days=35),
+            format="YYYY/MM/DD",
         )
 
     busy_days = st.multiselect(
@@ -331,10 +406,23 @@ with st.form("plan_form"):
         options=WEEKDAY_JP,
     )
 
-    unavailable_note = st.text_input(
-        "帰省・旅行などで休みたい日のメモ（任意・スケジュール上は該当日だけ手動でずらしてOK）",
-        placeholder="例：2/21〜2/23は旅行で無理",
-    )
+    with st.expander("帰省・旅行などで休みたい日がある場合はこちら（カレンダーから選択・任意）"):
+        st.caption(
+            "カレンダーで「休みの最初の日」と「最後の日」をタップすると、その期間を自動で避けて計画を作ります。"
+            "（1日だけ休む場合は、その日付をタップするだけでOK）"
+        )
+        rest_range_1 = st.date_input(
+            "休みたい期間①",
+            value=(),
+            format="YYYY/MM/DD",
+            key="rest_range_1",
+        )
+        rest_range_2 = st.date_input(
+            "休みたい期間②（ほかにもあれば）",
+            value=(),
+            format="YYYY/MM/DD",
+            key="rest_range_2",
+        )
 
     daily_minutes = st.select_slider(
         "1枠あたりに確保できそうな時間（長い回は自動で複数日に分けます）",
@@ -371,19 +459,25 @@ with st.form("plan_form"):
         ],
     )
 
+    stopped_reasons = st.multiselect(
+        "いま困っていること・止まりやすい理由（任意・複数選択可）",
+        options=STOPPED_REASON_OPTIONS,
+    )
+
     reason_note = st.text_area(
-        "ひとことメモ・止まった理由（任意）",
-        placeholder="例：バイトのシフトが増えた／問1の優先順位で止まった",
-        height=80,
+        "AIに伝えておきたいこと（任意・書かなくてもOK）",
+        placeholder="例：夜はバイトで疲れるので短い枠がいい／置換基の優先順位で迷いがち",
+        height=75,
     )
     st.caption(
-        "※ひとことメモ（自由記述欄）には、氏名・学籍番号・メールアドレスなどの個人情報は入力しないでください。"
+        "※選択・入力した内容はAIからのアドバイス作成にのみ使います。成績や評価には一切関係しません。"
+        "将来の補習改善のため匿名で集計する場合があるため、氏名・学籍番号・メールアドレスは入力しないでください。"
     )
 
     # ※この匿名ID（anon_id）はGemini APIには送信されず、スプレッドシート記録にのみ使われます。
     anon_id = st.text_input(
         "アンケートと共通の合言葉（匿名ID・任意）",
-        placeholder="例：1024AB（事前・事後アンケートと同じ合言葉があれば入力）",
+        placeholder="例：事前・事後アンケートと同じ合言葉（全角・小文字で入れても自動で揃います）",
     )
 
     submitted = st.form_submit_button("✨ 自分だけの計画を作る", type="primary")
@@ -396,6 +490,8 @@ if submitted:
     done_count = progress_options.index(progress)
     remaining = [s for s in SESSIONS if s["num"] > done_count]
     slot_min = TIME_OPTIONS[daily_minutes]
+    rest_dates = expand_date_range(rest_range_1) | expand_date_range(rest_range_2)
+    rest_dates_str = format_rest_dates(rest_dates)
 
     if target_end_date < start_date:
         st.session_state.pop("last_result", None)
@@ -415,6 +511,7 @@ if submitted:
                 start_date=start_date,
                 end_date=target_end_date,
                 busy_days=busy_days,
+                rest_dates=rest_dates,
                 slot_min=slot_min,
             )
 
@@ -423,6 +520,8 @@ if submitted:
             st.error(err_schedule)
         else:
             busy_text = "、".join(busy_days) if busy_days else "特になし"
+            reasons_text = "、".join(stopped_reasons) if stopped_reasons else "特になし"
+            anon_id_norm = normalize_anon_id(anon_id)
             now_jst = datetime.datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S")
 
             if remaining:
@@ -443,9 +542,10 @@ if submitted:
 {next_info}
 - 1枠あたりの希望時間：{daily_minutes}（1問{MIN_PER_Q}分を目安に区切る方針）
 - 忙しい曜日：{busy_text}
-- 休みたい日メモ：{unavailable_note.strip() or '特になし'}
+- 予定から除外したお休み期間：{rest_dates_str}
 - 今の気持ち・状態：{condition}
-- ひとことメモ：{reason_note.strip() or 'なし'}
+- 困っていること（選択）：{reasons_text}
+- AIに伝えておきたいこと：{reason_note.strip() or 'なし'}
 """
 
             coach_text = ""
@@ -485,6 +585,7 @@ if submitted:
 
             st.session_state["last_result"] = {
                 "notice": notice,
+                "rest_dates_str": rest_dates_str,
                 "schedule_items": schedule_items,
                 "memo_text": memo_text,
                 "ics_bytes": ics_bytes,
@@ -492,15 +593,18 @@ if submitted:
                 "done_count": done_count,
             }
 
+            # スプレッドシート用の12列データ（A〜L列）
             row_data = [
                 now_jst,
-                anon_id.strip() or "no_id",
+                anon_id_norm,
                 start_date.strftime("%Y-%m-%d"),
                 target_end_date.strftime("%Y-%m-%d"),
                 busy_text,
+                rest_dates_str,
                 daily_minutes,
                 progress,
                 condition,
+                reasons_text,
                 reason_note.strip(),
                 MODEL_ID,
             ]
@@ -524,6 +628,9 @@ if "last_result" in st.session_state:
         st.subheader("🗓 あなた専用のミニ計画表")
         if res["notice"]:
             st.info(res["notice"])
+
+        if res.get("rest_dates_str") and res["rest_dates_str"] != "なし":
+            st.caption(f"※お休みとして除外した日：{res['rest_dates_str']}")
 
         st.caption(
             f"※第1回から順に「提出」まで終えてから次の回に進みます（1問{MIN_PER_Q}分を目安に区切ってOK）。"

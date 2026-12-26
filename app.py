@@ -29,56 +29,48 @@ TIME_OPTIONS = {
     "45分以上": 45,
 }
 
-# ※論文Table 2・5年後期要項の順番（⑦脱離 E1/E2、⑧置換 SN1/SN2）に揃えています。
-#  春休み要項で⑦置換・⑧脱離にする場合は、7番と8番のブロックを入れ替えてください。
+# ※表やカレンダーには単元名は出さず「第◯回 問x」だけを表示します。
+#  stuck_hint はAIコーチング時のヒント作成にのみ内部で使用します（第7・8回を逆にする場合は入れ替えてください）。
 SESSIONS = [
     {
         "num": 1,
-        "title": "立体化学(1) 一つの立体中心",
         "total_q": 3,
-        "stuck_hint": "CIP優先順位の付け方、またはR/S判定のどこで迷ったか",
+        "stuck_hint": "置換基の優先順位の付け方や、R/S判定のどこで迷ったか",
     },
     {
         "num": 2,
-        "title": "立体化学(2) 二つの立体中心",
         "total_q": 4,
-        "stuck_hint": "2つある立体中心のどちらで番号付けや立体配置に迷ったか",
+        "stuck_hint": "置換基の優先順位や、2つある立体中心のどちらで判定に迷ったか",
     },
     {
         "num": 3,
-        "title": "立体化学(3) 一つの立体中心の2分子の関係",
         "total_q": 5,
-        "stuck_hint": "同一分子・鏡像異性体などの判定のどこで判断が止まったか",
+        "stuck_hint": "2つの分子の関係を見分ける手順のどこで止まったか",
     },
     {
         "num": 4,
-        "title": "立体化学(4) 二つの立体中心の2分子の関係",
         "total_q": 6,
-        "stuck_hint": "ジアステレオマーやメソ体の見分け方で迷った箇所",
+        "stuck_hint": "立体中心が複数ある分子どうしの関係や、置換基の優先順位で迷った箇所",
     },
     {
         "num": 5,
-        "title": "反応機構(1) 巻矢印の基礎・結合の生成と切断",
         "total_q": 7,
-        "stuck_hint": "矢印をどこ（どの電子対・結合）からどこへ動かすかで止まったか",
+        "stuck_hint": "矢印をどこからどこへ書くか、または立体化学の優先順位・判定で迷った箇所",
     },
     {
         "num": 6,
-        "title": "反応機構(2) アルケンの付加反応",
         "total_q": 8,
-        "stuck_hint": "中間体や付加する位置（位置選択性など）のどこで迷ったか",
+        "stuck_hint": "反応の途中の形・矢印の向きや、これまでの立体化学の判定で迷った箇所",
     },
     {
         "num": 7,
-        "title": "反応機構(3) 脱離反応 E1/E2",
         "total_q": 9,
-        "stuck_hint": "どの水素を引き抜くか・E1とE2のどちらになるかで止まったか",
+        "stuck_hint": "どの水素や官能基に着目すればよいか、またはこれまでの立体化学・反応の考え方で止まった箇所",
     },
     {
         "num": 8,
-        "title": "反応機構(4) 置換反応 SN1/SN2",
         "total_q": 10,
-        "stuck_hint": "背面攻撃や立体反転の描き方・SN1とSN2の見極めで迷った箇所",
+        "stuck_hint": "反応後の立体構造の描き方・反応の進み方、またはこれまでの立体化学で迷った箇所",
     },
 ]
 
@@ -90,19 +82,21 @@ SYSTEM_INSTRUCTION = """
 1. 強すぎる否定表現（「白紙はNG」「ダメ」など）や、逆に考えずに提出させる表現（「白紙でOK」「眺めるだけでOK」）はどちらも使わないでください。
 2. 提出ルールは「完璧を目指さず時間で区切って取り組む。答えが最後まで分からなくても、考えた過程と『どこで手が止まったか』を言葉にしてGoogle Classroomに提出する」という前向きな表現で伝えてください。
 3. 問題集（1000本ノック）はノルマに含めないでください。
-4. 「新規問題・復習問題」という分類表現は使わず、単に問題番号（問1〜）や合計問題数として触れてください。
-5. 学生がサボった・止まった・忙しいと報告しても、絶対に責めないでください。まず労い、「予定が崩れたら何度でも立て直せば大丈夫」という温かいトーンで返答してください。
-6. 個人情報（学籍番号・氏名・メールアドレスなど）を求める質問は絶対にしないでください。
+4. 「新規問題・復習問題」という分類や、「立体化学(2) 二つの立体中心」のような細かい単元見出し、「CIP優先順位」「CIP順位則」といった学生に分かりにくい専門略語は使わないでください。優先順位に触れる場合は「置換基の優先順位」や「立体化学の優先順位」と言い換えてください。
+5. 各回は前の回の内容も混ざる出題になっているため、1つのテーマだけに限定せず、問題番号（第◯回の問1〜）でシンプルに触れてください。
+6. 多くの学生はiPadに書き込んで提出しますが、印刷した紙に書く人やノートに書く人もいます。「ノートに構造式を書き写す」「写真で撮って送る」などと特定のやり方に限定せず、自分のやり方で書き始められる表現（例：iPad・印刷した紙・ノートで問題を開き、印や一言メモを書き込む）を使ってください。
+7. 学生がサボった・止まった・忙しいと報告しても、絶対に責めないでください。まず労い、「予定が崩れたら何度でも立て直せば大丈夫」という温かいトーンで返答してください。
+8. 個人情報（学籍番号・氏名・メールアドレスなど）を求める質問は絶対にしないでください。
 
 出力はスマホで読みやすいよう全体300〜450文字程度にまとめ、次の3見出しだけを使ってください：
 ### コーチからのひとこと
 （2〜3文で労いと励まし。休みたい日のメモがあれば軽く配慮する）
 
 ### 次にやる回で「手が止まったとき」の書き方ヒント
-（指定された次の回に合わせ、提出時に書ける具体的な「困りごとの言語化」例文を箇条書き2つ）
+（指定された次の回に合わせ、提出時に書ける具体的な「困りごとの言語化」例文を箇条書き2つ。「置換基の優先順位」など平易な言葉だけを使うこと）
 
 ### 今日すぐできる「最初の1ミリ」
-（タイマーを区切って、実際にノートやペンを使って最初の1問に着手する小さな行動を1つ）
+（タイマーを区切って、iPad・印刷した紙・ノートなど自分のやり方で第◯回の問1を開き、実際に手やペンを動かして印や一言メモを書き込む小さな行動を1つ。「ノートに書き写す」と限定しないこと）
 """
 
 
@@ -120,7 +114,8 @@ def split_items(items: list[int], num_slots: int) -> list[list[int]]:
     return chunks
 
 
-def make_session_tasks(session: dict, num_slots: int) -> list[tuple[str, int]]:
+def make_session_tasks(session: dict, num_slots: int) -> list[tuple[str, str, int, bool]]:
+    """(q_label, task_text, slot_mins, is_submit) のリストを返す。"""
     q_nums = list(range(1, session["total_q"] + 1))
     groups = split_items(q_nums, num_slots)
 
@@ -128,14 +123,9 @@ def make_session_tasks(session: dict, num_slots: int) -> list[tuple[str, int]]:
     for i, grp in enumerate(groups):
         q_label = f"問{grp[0]}" if len(grp) == 1 else f"問{grp[0]}〜問{grp[-1]}"
         slot_mins = len(grp) * MIN_PER_Q
-        if i == len(groups) - 1:
-            text = (
-                f"{q_label}に取り組む"
-                f" → 途中でも「どこで手が止まったか」を言葉にして第{session['num']}回を写真提出"
-            )
-        else:
-            text = f"{q_label}に取り組む（考えた過程や迷った箇所をノートに残す）"
-        tasks.append((text, slot_mins))
+        is_submit = i == len(groups) - 1
+        text = f"第{session['num']}回の{q_label}に取り組む"
+        tasks.append((q_label, text, slot_mins, is_submit))
     return tasks
 
 
@@ -215,26 +205,33 @@ def build_schedule(
     pos = 0
     for s, n in zip(remaining, slots):
         tasks = make_session_tasks(s, n)
-        for part_idx, (task_text, slot_mins) in enumerate(tasks, start=1):
+        for q_label, task_text, slot_mins, is_submit in tasks:
             d = chosen_dates[pos]
             pos += 1
-            part_label = f"（{part_idx}/{n}）" if n > 1 else ""
-            is_submit = part_idx == n
+            submit_tag = "【提出】" if is_submit else ""
             schedule_items.append(
                 {
                     "date": d,
                     "date_str": f"{d.month}/{d.day}({WEEKDAY_JP[d.weekday()]})",
                     "num": s["num"],
-                    "title": s["title"],
-                    "short_label": f"第{s['num']}回{part_label}{'【提出】' if is_submit else ''}",
+                    "q_label": q_label,
+                    "short_label": f"第{s['num']}回 {q_label}{submit_tag}",
                     "minutes": slot_mins,
                     "task_text": task_text,
                     "is_submit": is_submit,
-                    "counts": f"全{s['total_q']}問",
                 }
             )
 
     return schedule_items, notice, ""
+
+
+def escape_ics(text: str) -> str:
+    return (
+        text.replace("\\", "\\\\")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+        .replace("\n", "\\n")
+    )
 
 
 def build_ics(schedule_items: list[dict]) -> bytes:
@@ -251,13 +248,16 @@ def build_ics(schedule_items: list[dict]) -> bytes:
         dt_start = item["date"].strftime("%Y%m%d")
         dt_end = (item["date"] + datetime.timedelta(days=1)).strftime("%Y%m%d")
         summary = f"【有機化学補習】{item['short_label']}（目安{item['minutes']}分）"
-        desc = (
-            f"{item['title']}（{item['counts']}）\\n"
-            f"{item['task_text']}\\n"
-            "※完璧を目指さず時間で区切ってOK。途中まででも、考えた過程と「どこで手が止まったか」を言葉にして提出しよう。"
-        )
-        summary = summary.replace(",", "\\,").replace(";", "\\;")
-        desc = desc.replace(",", "\\,").replace(";", "\\;")
+        if item["is_submit"]:
+            desc = (
+                f"{item['task_text']} → 途中でも「どこで手が止まったか」を言葉にして提出する（目安{item['minutes']}分）。\n"
+                "※iPad・印刷した紙・ノートのどれで取り組んでもOK。"
+            )
+        else:
+            desc = (
+                f"{item['task_text']}（目安{item['minutes']}分）。\n"
+                "考えた過程や迷った箇所をそのまま残しておこう（iPad・印刷した紙・ノートのどれでもOK）。"
+            )
         lines.extend(
             [
                 "BEGIN:VEVENT",
@@ -265,8 +265,8 @@ def build_ics(schedule_items: list[dict]) -> bytes:
                 f"DTSTAMP:{now_utc}",
                 f"DTSTART;VALUE=DATE:{dt_start}",
                 f"DTEND;VALUE=DATE:{dt_end}",
-                f"SUMMARY:{summary}",
-                f"DESCRIPTION:{desc}",
+                f"SUMMARY:{escape_ics(summary)}",
+                f"DESCRIPTION:{escape_ics(desc)}",
                 "END:VEVENT",
             ]
         )
@@ -306,7 +306,7 @@ st.info(
     "**このアプリの使い方**\n"
     "- **基本はスタート時に1回だけ**使って、全8回分の予定をカレンダーに入れます（毎日開く必要はありません）。\n"
     "- **予定が崩れた・サボった・忙しくなったとき**だけ、もう一度開いて残りの回を作り直してください。\n"
-    f"- 完璧は目指さず、**1問{MIN_PER_Q}分を目安に時間で区切ってOK**。答えが最後まで分からなくても、**考えた過程と『どこで手が止まったか』を言葉にして提出**すれば大丈夫です（問題集は余裕がある人だけでOK）。"
+    f"- 完璧は目指さず、**1問{MIN_PER_Q}分を目安に時間で区切ってOK**。答えが最後まで分からなくても、**考えた過程と『どこで手が止まったか』を言葉にして提出**すれば大丈夫です（iPad・印刷した紙・ノートどれでもOK。問題集は余裕がある人だけでOK）。"
 )
 
 today_jst = datetime.datetime.now(JST).date()
@@ -428,8 +428,8 @@ if submitted:
             if remaining:
                 next_s = remaining[0]
                 next_info = (
-                    f"第{next_s['num']}回：{next_s['title']}（全{next_s['total_q']}問）\n"
-                    f"よくあるつまずき：{next_s['stuck_hint']}"
+                    f"第{next_s['num']}回（全{next_s['total_q']}問）\n"
+                    f"つまずきやすい点：{next_s['stuck_hint']}"
                 )
             else:
                 next_info = "全8回提出済み（お祝いと、今後の復習に向けた温かい一言をお願いします）"
@@ -478,7 +478,7 @@ if submitted:
                 client.close()
 
             memo_text = "\n".join(
-                f"- {it['date_str']} {it['short_label']}｜{it['title']}：{it['task_text']}（目安{it['minutes']}分）"
+                f"- {it['date_str']} {it['short_label']}（目安{it['minutes']}分）"
                 for it in schedule_items
             )
             ics_bytes = build_ics(schedule_items) if schedule_items else b""
@@ -526,17 +526,17 @@ if "last_result" in st.session_state:
             st.info(res["notice"])
 
         st.caption(
-            f"※第1回から順に【提出】まで終えてから次の回に進みます。"
-            f"長い回は問題数で複数日に分けています（1問{MIN_PER_Q}分を目安に区切ってOK）。"
+            f"※第1回から順に「提出」まで終えてから次の回に進みます（1問{MIN_PER_Q}分を目安に区切ってOK）。"
         )
 
         table_lines = [
-            "| 日付 | 回 | やること | 目安 |",
+            "| 日付 | やること | 提出 | 目安 |",
             "| :--- | :--- | :--- | :--- |",
         ]
         for it in res["schedule_items"]:
+            submit_cell = "**提出**" if it["is_submit"] else "－"
             table_lines.append(
-                f"| {it['date_str']} | **{it['short_label']}** | {it['title']}：{it['task_text']} | 約{it['minutes']}分 |"
+                f"| {it['date_str']} | {it['task_text']} | {submit_cell} | 約{it['minutes']}分 |"
             )
         st.markdown("\n".join(table_lines))
 

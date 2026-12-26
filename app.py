@@ -359,7 +359,7 @@ def save_log_to_sheets(row_data: list) -> tuple[bool, str]:
         gc = gspread.service_account_from_dict(creds_dict)
         sh = gc.open_by_key(st.secrets["SPREADSHEET_ID"])
         ws = sh.sheet1
-        ws.append_row(row_data, value_input_option="USER_ENTERED")
+        ws.append_row(row_data, value_input_option="RAW")
         return True, "ログを保存しました"
     except Exception as e:
         return False, f"ログ保存エラー（計画表示には影響なし）: {e}"
@@ -593,7 +593,8 @@ if submitted:
                 "done_count": done_count,
             }
 
-            # スプレッドシート用の12列データ（A〜L列）
+
+            # スプレッドシート用の14列データ（A〜N列）
             row_data = [
                 now_jst,
                 anon_id_norm,
@@ -607,6 +608,8 @@ if submitted:
                 reasons_text,
                 reason_note.strip(),
                 MODEL_ID,
+                coach_text or "（生成エラー・未生成）",
+                memo_text or "（全8回提出済みのため計画なし）",
             ]
             logged, log_msg = save_log_to_sheets(row_data)
             print(f"[LOG] {log_msg}", flush=True)

@@ -36,7 +36,6 @@ STOPPED_REASON_OPTIONS = [
     "どこから手をつければいいか迷う",
     "問題の考え方でつまずいている",
     "やる気・気分がなかなか乗らない",
-    "特になし（これからスタート／順調）",
 ]
 
 # ※表やカレンダーには単元名は出さず「第◯回 問x」だけを表示します。
@@ -401,10 +400,13 @@ with st.form("plan_form"):
             format="YYYY/MM/DD",
         )
 
-    busy_days = st.multiselect(
-        "バイト・部活・予定などがあって忙しい曜日（複数選択可）",
+    selected_days = st.pills(
+        "バイト・部活・予定などがあって忙しい曜日（複数タップ可）",
         options=WEEKDAY_JP,
-    )
+        selection_mode="multi",
+    ) or []
+    busy_days = [d for d in WEEKDAY_JP if d in selected_days]
+    st.caption("※忙しい曜日がなければ、何も選ばなくてOKです。")
 
     with st.expander("帰省・旅行などで休みたい日がある場合はこちら（カレンダーから選択・任意）"):
         st.caption(
@@ -459,10 +461,12 @@ with st.form("plan_form"):
         ],
     )
 
-    stopped_reasons = st.multiselect(
-        "いま困っていること・止まりやすい理由（任意・複数選択可）",
-        options=STOPPED_REASON_OPTIONS,
-    )
+    st.markdown("**いま困っていること・止まりやすい理由（任意・複数チェック可）**")
+    st.caption("※当てはまるものがなければ、チェックなしでOKです。")
+    stopped_reasons = []
+    for i, opt in enumerate(STOPPED_REASON_OPTIONS):
+        if st.checkbox(opt, key=f"stopped_reason_{i}"):
+            stopped_reasons.append(opt)
 
     reason_note = st.text_area(
         "AIに伝えておきたいこと（任意・書かなくてもOK）",

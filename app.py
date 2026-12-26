@@ -384,7 +384,7 @@ st.info(
 today_jst = datetime.datetime.now(JST).date()
 
 with st.form("plan_form"):
-    st.subheader("① あなたの予定と進捗を選んでね")
+    st.subheader("① あなたの予定を選んでね")
 
     col1, col2 = st.columns(2)
     with col1:
@@ -426,10 +426,15 @@ with st.form("plan_form"):
             key="rest_range_2",
         )
 
-    daily_minutes = st.select_slider(
-        "1枠あたりに確保できそうな時間（長い回は自動で複数日に分けます）",
+    # ▼ 変更点：スライダー → 横並びボタン（最初は未選択）
+    st.markdown("**1枠あたりに確保できそうな時間**")
+    st.caption("※当てはまる時間を1つタップしてください。長い回は自動で複数日に分けます。")
+    daily_minutes = st.pills(
+        "1枠あたりに確保できそうな時間",
         options=list(TIME_OPTIONS.keys()),
-        value="15分",
+        selection_mode="single",
+        default=None,  # 最初から「15分」を選んでおきたい場合は "15分" に変更OK
+        label_visibility="collapsed",
     )
 
     st.divider()
@@ -445,11 +450,18 @@ with st.form("plan_form"):
         "第7回まで提出済み",
         "全8回提出済み（振り返りしたい）",
     ]
-    progress = st.selectbox(
-        "② 今の進捗（小テストはどこまで提出済み？）",
+    # ▼ 変更点：①と同じ大きさの見出し＋縦並び丸ボタン（最初は未選択）
+    st.subheader("② 今の進捗（小テストはどこまで提出済み？）")
+    st.caption("※当てはまるものを1つタップしてください。")
+    progress = st.radio(
+        "今の進捗（小テストはどこまで提出済み？）",
         options=progress_options,
+        index=None,
+        label_visibility="collapsed",
     )
 
+    # ▼ 見た目を揃えるため見出しを太字に（動きは元のまま）
+    st.markdown("**今の気持ち・状態**")
     condition = st.radio(
         "今の気持ち・状態",
         options=[
@@ -459,6 +471,7 @@ with st.form("plan_form"):
             "忙しくて止まっている",
             "やる気が出ない・気が重い",
         ],
+        label_visibility="collapsed",
     )
 
     st.markdown("**いま困っていること・止まりやすい理由（任意・複数チェック可）**")
@@ -507,6 +520,12 @@ with st.form("plan_form"):
 # 4. ボタンが押されたときの処理
 # ==========================================
 if submitted:
+    if daily_minutes is None:
+        st.warning("①「1枠あたりに確保できそうな時間」をタップして選んでください。")
+        st.stop()
+    if progress is None:
+        st.warning("②「今の進捗（小テストはどこまで提出済み？）」を1つタップして選んでください。")
+        st.stop()
     done_count = progress_options.index(progress)
     remaining = [s for s in SESSIONS if s["num"] > done_count]
     slot_min = TIME_OPTIONS[daily_minutes]

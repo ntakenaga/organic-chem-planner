@@ -1,4 +1,5 @@
 import datetime
+import time
 import math
 import re
 import unicodedata
@@ -591,34 +592,51 @@ if submitted:
 - AIに伝えておきたいこと：{reason_note.strip() or 'なし'}
 """
 
+            api_key = st.secrets["GEMINI_API_KEY"]
             coach_text = ""
-            client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+            ai_err_short = ""
+            client = genai.Client(api_key=api_key)
             try:
                 with st.spinner("あなたへのアドバイスを準備しています…（数秒かかります）"):
-                    response = client.models.generate_content(
-                        model=MODEL_ID,
-                        contents=user_prompt,
-                        config=types.GenerateContentConfig(
-                            system_instruction=SYSTEM_INSTRUCTION,
-                            temperature=0.5,
-                            max_output_tokens=2048,
-                        ),
-                    )
-                coach_text = response.text or ""
-            except Exception as e:
-                err_msg = str(e)
-                if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg:
-                    st.error(
-                        "ただいまアクセスが少し集中しているか、無料枠の一時制限に達しました。"
-                        "1分ほど待ってから、もう一度ボタンを押してください。"
-                    )
-                else:
-                    st.error(
-                        "アドバイスの作成中にエラーが発生しました。時間を置いて再度お試しください。"
-                        f"（管理者向け詳細: {err_msg}）"
-                    )
+                    for attempt in range(2):  # 失敗したら2秒待って1回だけ自動でやり直す
+                        try:
+                            response = client.models.generate_content(
+                                model=MODEL_ID,
+                                contents=user_prompt,
+                                config=types.GenerateContentConfig(
+                                    system_instruction=SYSTEM_INSTRUCTION,
+                                    temperature=0.5,
+                                    max_output_tokens=2048,
+                                ),
+                            )
+                            candidate_text = (response.text or "").strip()
+                            if candidate_text:
+                                coach_text = candidate_text
+                                ai_err_short = ""
+                                break
+                            ai_err_short = "空レスポンス（生成結果が空でした）"
+                            if getattr(response, "candidates", None):
+                                reason = getattr(response.candidates[0], "finish_reason", None)
+                                if reason:
+                                    ai_err_short = f"空レスポンス（finish_reason={reason}）"
+                        except Exception as e:
+                            one_line = " ".join(str(e).split())
+                            if api_key:
+                                one_line = one_line.replace(api_key, "***")
+                            ai_err_short = one_line[:150]
+                        if attempt == 0:
+                            time.sleep(2)
             finally:
                 client.close()
+
+            if not coach_text:
+                print(f"[AI ERROR {now_jst}] {ai_err_short}", flush=True)
+                st.warning(
+                    "今はAIが少し混み合っているため、アドバイスを表示できませんでした。\n\n"
+                    "**計画表はそのまま使えます！** "
+                    "アドバイスも見たいときは、少し時間をおいてからもう一度だけボタンを押してみてくださいね。"
+                )
+            
 
             memo_text = "\n".join(
                 f"- {it['date_str']} {it['short_label']}（目安{it['minutes']}分）"
@@ -651,7 +669,7 @@ if submitted:
                 reasons_text,
                 reason_note.strip(),
                 MODEL_ID,
-                coach_text or "（生成エラー・未生成）",
+                coach_text or f"（生成エラー：{ai_err_short or '原因不明'}）",
                 memo_text or "（全8回提出済みのため計画なし）",
             ]
             logged, log_msg = save_log_to_sheets(row_data)
